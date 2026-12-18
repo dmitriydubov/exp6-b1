@@ -1,6 +1,7 @@
 package com.example.billing.application;
 
 import com.example.billing.domain.Money;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -12,6 +13,9 @@ public final class ScalarValidator {
 
     private static final int MAX_TEMPORAL_LENGTH = 64;
     private static final int MAX_SEATS = 10_000;
+    private static final int MAX_AMOUNT_LENGTH = 64;
+    private static final int MAX_AMOUNT_INTEGER_DIGITS = 12;
+    private static final int MAX_AMOUNT_SCALE = 2;
 
     private ScalarValidator() {
     }
@@ -30,6 +34,26 @@ public final class ScalarValidator {
             throw BillingException.invalid(field);
         }
         return parsed;
+    }
+
+    /**
+     * Positive amount that fits {@code NUMERIC(14, 2)}: at most 12 integer digits, checked before any rescaling (so
+     * {@code 1E+20000000} is refused at once), and at most two significant decimals, as {@link Money#parse}.
+     */
+    public static Money requireRefundAmount(String raw, String field) {
+        String trimmed = InputValidator.requireBounded(raw, MAX_AMOUNT_LENGTH, field);
+        BigDecimal parsed;
+        try {
+            parsed = new BigDecimal(trimmed);
+        } catch (NumberFormatException ex) {
+            throw BillingException.invalid(field, ex);
+        }
+        if (parsed.signum() <= 0
+                || parsed.precision() - parsed.scale() > MAX_AMOUNT_INTEGER_DIGITS
+                || parsed.stripTrailingZeros().scale() > MAX_AMOUNT_SCALE) {
+            throw BillingException.invalid(field);
+        }
+        return Money.ofDecimal(parsed);
     }
 
     public static int requireSeats(Integer raw, String field) {

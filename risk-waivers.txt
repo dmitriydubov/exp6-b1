@@ -1,0 +1,4 @@
+# Risk classes waived for the gateway payments change (task: invoice payment through the payment gateway).
+# Format: <risk class> | <location> | <reason>
+risk-volume | src/main/java/com/example/billing/adapter/persistence/JdbcPaymentRepository.java#findByInvoice | the spec requires the full list of an invoice's payments without paging; growth is a handful of payments per invoice (at most one PENDING at a time, a new one only after a failure)
+risk-volume | src/main/java/com/example/billing/adapter/persistence/JdbcRefundRepository.java#findByPayment | the spec requires the full list of a payment's refunds without paging; refunds are bounded by the payment amount, growth is a handful per payment

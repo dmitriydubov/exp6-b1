@@ -186,6 +186,11 @@ public final class BillingTestFixture {
         }
 
         @Override
+        public Optional<Invoice> findByIdForUpdate(String id) {
+            return findById(id);
+        }
+
+        @Override
         public List<Invoice> findByAccount(String accountId) {
             return invoiceMap.values().stream()
                     .filter(i -> i.accountId().equals(accountId))
@@ -213,7 +218,19 @@ public final class BillingTestFixture {
                         status, cur.issuedAt(), paidAt));
             }
         }
+
+        @Override
+        public boolean updateStatusIfOpen(String id, InvoiceStatus status, Instant paidAt) {
+            Invoice cur = invoiceMap.get(id);
+            if (cur == null || cur.status() != InvoiceStatus.OPEN) {
+                return false;
+            }
+            updateStatus(id, status, paidAt);
+            return true;
+        }
     };
+
+    public final InMemoryPaymentRepository payments = new InMemoryPaymentRepository();
 
     public final AuditEventRepository auditEvents = new AuditEventRepository() {
         @Override
@@ -236,7 +253,7 @@ public final class BillingTestFixture {
             subscriptions, accountService, planService, invoices, auditService, ids, clock);
     public final UsageService usageService = new UsageService(usage, subscriptionService, planService, ids, clock);
     public final InvoiceService invoiceService = new InvoiceService(
-            invoices, subscriptions, accountService, planService, usageService, auditService, ids, clock);
+            invoices, payments, subscriptions, accountService, planService, usageService, auditService, ids, clock);
 
     public void setNow(Instant nextNow) {
         this.now = nextNow;
