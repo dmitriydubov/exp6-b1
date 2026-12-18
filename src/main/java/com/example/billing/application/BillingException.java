@@ -9,7 +9,8 @@ public final class BillingException extends RuntimeException {
         INVALID,
         NOT_FOUND,
         CONFLICT,
-        UNPROCESSABLE
+        UNPROCESSABLE,
+        UNAUTHORIZED
     }
 
     private final Kind kind;
@@ -45,6 +46,10 @@ public final class BillingException extends RuntimeException {
 
     public static BillingException unprocessable(String code, String detail) {
         return new BillingException(Kind.UNPROCESSABLE, code, detail, null);
+    }
+
+    public static BillingException unauthorized(String code, String detail) {
+        return new BillingException(Kind.UNAUTHORIZED, code, detail, null);
     }
 
     public Kind kind() {

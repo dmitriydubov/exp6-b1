@@ -2,6 +2,9 @@ package com.example.billing.adapter.web;
 
 import com.example.billing.adapter.web.ApiViews.ErrorView;
 import com.example.billing.application.BillingException;
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.dao.QueryTimeoutException;
+import org.springframework.dao.TransientDataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -30,12 +33,21 @@ public class ApiExceptionHandler {
         return ResponseEntity.badRequest().body(new ErrorView("VALIDATION", ex.getParameterName()));
     }
 
+    /**
+     * Lock wait timeouts and lock conflicts of the database are transient: the client may retry.
+     */
+    @ExceptionHandler({ConcurrencyFailureException.class, QueryTimeoutException.class})
+    public ResponseEntity<ErrorView> handleTransientDataAccess(TransientDataAccessException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorView("CONCURRENT_MODIFICATION", "transaction"));
+    }
+
     private static HttpStatus mapStatus(BillingException.Kind kind) {
         return switch (kind) {
             case INVALID -> HttpStatus.BAD_REQUEST;
             case NOT_FOUND -> HttpStatus.NOT_FOUND;
             case CONFLICT -> HttpStatus.CONFLICT;
             case UNPROCESSABLE -> HttpStatus.UNPROCESSABLE_CONTENT;
+            case UNAUTHORIZED -> HttpStatus.UNAUTHORIZED;
         };
     }
 }

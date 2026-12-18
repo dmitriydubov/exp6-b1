@@ -4,6 +4,7 @@ import com.example.billing.domain.Invoice;
 import com.example.billing.domain.InvoiceCalculator;
 import com.example.billing.domain.InvoiceDraft;
 import com.example.billing.domain.InvoiceStatus;
+import com.example.billing.domain.Payment;
 import com.example.billing.domain.Plan;
 import com.example.billing.domain.Subscription;
 import com.example.billing.domain.SubscriptionPolicy;
@@ -25,6 +26,7 @@ public class InvoiceService {
     private static final String ENTITY_SUBSCRIPTION = "SUBSCRIPTION";
 
     private final InvoiceRepository invoices;
+    private final PaymentRepository payments;
     private final SubscriptionRepository subscriptions;
     private final AccountService accounts;
     private final PlanService plans;
@@ -35,6 +37,7 @@ public class InvoiceService {
 
     public InvoiceService(
             InvoiceRepository invoices,
+            PaymentRepository payments,
             SubscriptionRepository subscriptions,
             AccountService accounts,
             PlanService plans,
@@ -44,6 +47,7 @@ public class InvoiceService {
             Clock clock
     ) {
         this.invoices = invoices;
+        this.payments = payments;
         this.subscriptions = subscriptions;
         this.accounts = accounts;
         this.plans = plans;
@@ -124,10 +128,18 @@ public class InvoiceService {
         return overage;
     }
 
+    /**
+     * Locks the invoice row first, so a manual transition and a gateway payment of the same invoice are serialized.
+     */
     private Invoice requireOpenInvoice(String rawInvoiceId) {
-        Invoice current = getById(rawInvoiceId);
+        String id = InputValidator.requireKey(rawInvoiceId, "invoiceId");
+        Invoice current = invoices.findByIdForUpdate(id).orElseThrow(() -> BillingException.notFound(id));
         if (current.status() != InvoiceStatus.OPEN) {
             throw BillingException.unprocessable("INVOICE_NOT_OPEN", current.status().name());
+        }
+        Optional<Payment> inProgress = payments.findPendingByInvoice(id);
+        if (inProgress.isPresent()) {
+            throw BillingException.conflict("PAYMENT_IN_PROGRESS", inProgress.get().id());
         }
         return current;
     }
